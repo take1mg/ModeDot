@@ -11,8 +11,10 @@ enum Caret {
         return AXIsProcessTrustedWithOptions([key: prompt] as CFDictionary)
     }
 
-    /// Chrome・Electron 系のアプリは、頼まないと中の文字欄を見せてくれないので、アプリごとに 1 回頼む
-    private static var asked = Set<pid_t>()
+    /// Chrome・Electron 系のアプリは、頼まないと中の文字欄を見せてくれないので、アプリごとに頼む。値は最後に頼んだ時刻。
+    /// アプリの起動中など、早すぎると頼みが通らないことがあるので、入力欄が取れない間は間をあけて頼み直す
+    private static var asked: [pid_t: Date] = [:]
+    private static let askAgainAfter: TimeInterval = 3
 
     /// 最後に取れなかったわけ（試しの記録用）
     static var why = ""
@@ -24,19 +26,14 @@ enum Caret {
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, 0.1)
 
-        if let app = NSWorkspace.shared.frontmostApplication, !asked.contains(app.processIdentifier) {
-            let el = AXUIElementCreateApplication(app.processIdentifier)
-            var r = AXUIElementSetAttributeValue(el, "AXManualAccessibility" as CFString, kCFBooleanTrue)
-            // Chrome は AXManualAccessibility では中を見せてくれないので、AXEnhancedUserInterface で頼む（試し）
-            if app.bundleIdentifier?.hasPrefix("com.google.Chrome") == true {
-                r = AXUIElementSetAttributeValue(el, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
-            }
-            // 許可がまだで頼めなかったときは、次にまた頼む
-            if r != .apiDisabled { asked.insert(app.processIdentifier) }
-        }
+        let app = NSWorkspace.shared.frontmostApplication
+        if let app, asked[app.processIdentifier] == nil { ask(app) }
 
         why = "許可:\(AXIsProcessTrusted()) 入力欄なし"
-        guard let f = copy(system, kAXFocusedUIElementAttribute), CFGetTypeID(f) == AXUIElementGetTypeID() else { return nil }
+        guard let f = copy(system, kAXFocusedUIElementAttribute), CFGetTypeID(f) == AXUIElementGetTypeID() else {
+            if let app, let last = asked[app.processIdentifier], Date().timeIntervalSince(last) >= askAgainAfter { ask(app) }
+            return nil
+        }
         let focused = f as! AXUIElement
         AXUIElementSetMessagingTimeout(focused, 0.1)
         why = "役割:\(copy(focused, kAXRoleAttribute) as? String ?? "?") 選択範囲なし"
@@ -82,6 +79,19 @@ enum Caret {
         // アクセシビリティの座標は「主画面の左上が原点・下向きが +」なので、Cocoa の座標に直す
         let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
         return NSRect(x: r.minX, y: primaryHeight - r.maxY, width: r.width, height: r.height)
+    }
+
+    /// 中の文字欄を見せてくれるように、アプリに頼む
+    private static func ask(_ app: NSRunningApplication) {
+        let el = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(el, 0.1)  // 返事の遅いアプリで、点が止まらないようにする
+        var r = AXUIElementSetAttributeValue(el, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        // Chrome は AXManualAccessibility では中を見せてくれないので、AXEnhancedUserInterface で頼む（試し）
+        if app.bundleIdentifier?.hasPrefix("com.google.Chrome") == true {
+            r = AXUIElementSetAttributeValue(el, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+        }
+        // 許可がまだで頼めなかったときは、次にまた頼む
+        if r != .apiDisabled { asked[app.processIdentifier] = Date() }
     }
 
     private static func copy(_ el: AXUIElement, _ attr: String) -> CFTypeRef? {
