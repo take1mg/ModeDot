@@ -25,6 +25,8 @@ rm -rf "$DIST"
 mkdir -p "$DIST"
 APP="$DIST/ModeDot.app"
 ditto "$DERIVED/Build/Products/Release/ModeDot.app" "$APP"
+BUILT=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")
+[ "$BUILT" = "$VERSION" ] || { echo "アプリの版が ${BUILT} になっています（${VERSION} のはず）" >&2; exit 1; }
 
 ID="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)}"
 [ -n "$ID" ] || { echo "Developer ID の証明書がキーチェーンにありません" >&2; exit 1; }
