@@ -21,7 +21,7 @@
 3. 「システム設定」→「プライバシーとセキュリティ」→「アクセシビリティ」で **ModeDot をオン**にする
    （文字を打つ位置を知るために要ります。メニューバーのアイコンの「アクセシビリティを許可する…」からも開けます）
 
-macOS 15 以降。Apple の公証済みです。
+macOS 15 以降、Apple シリコンの Mac 専用です（Intel の Mac では動きません）。Apple の公証済みです。
 
 ## 知っておいてほしいこと
 
@@ -47,7 +47,7 @@ so you can tell at a glance whether you are about to type Japanese or English.
 - That's all. The dot is click-through, the app has no Dock icon and never connects to the network
 
 **Install:** download `ModeDot.zip` from [Releases](../../releases), move `ModeDot.app` to Applications, open it, and turn on ModeDot in
-System Settings → Privacy & Security → Accessibility (needed to read the caret position). macOS 15 or later. Notarized by Apple.
+System Settings → Privacy & Security → Accessibility (needed to read the caret position). macOS 15 or later, Apple silicon only (does not run on Intel Macs). Notarized by Apple.
 
 The caret position comes from each app's accessibility information, so the dot may be slightly off or missing in some apps.
 In Chrome's address bar it appears under the left edge of the field.
